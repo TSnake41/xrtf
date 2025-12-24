@@ -8,7 +8,7 @@ use core::{
 use volatile::{VolatileFieldAccess, VolatilePtr};
 use x86_64::{PhysAddr, registers::model_specific::Msr, structures::paging::PhysFrame};
 
-use crate::arch::x86_64::{idt::CpuRegs, mm};
+use crate::{arch::x86_64::{idt::CpuRegs, mm}, pvh};
 
 const SEV_STATUS_MSR: u32 = 0xc001_0131;
 const GHCB_MSR: u32 = 0xc001_0130;
@@ -120,6 +120,8 @@ static GHCB: AtomicPtr<Ghcb> = AtomicPtr::new(null_mut());
 
 #[unsafe(no_mangle)]
 pub static mut SEV_STATUS: u64 = 0;
+pub static mut SEV_SECRET: [u8; 128] = [0; 128];
+pub static mut SEV_SECRET_ADDR: u64 = 0x1ff00000;
 
 pub fn get_ghcb() -> Option<VolatilePtr<'static, Ghcb>> {
     // SAFETY: We always give a valid pointer and there is no SMT.
@@ -130,7 +132,20 @@ pub fn get_ghcb() -> Option<VolatilePtr<'static, Ghcb>> {
     }
 }
 
-pub fn setup() {
+pub fn setup(pvh_info: &pvh::StartInfo) {
+    unsafe {
+        for e in crate::bootinfo::Info::modules(pvh_info) {
+            use crate::bootinfo::HVMModlistDescriptor;
+            SEV_SECRET_ADDR = e.data().addr() as u64;       
+        }
+        let src = mm::map_frame(
+            PhysFrame::from_start_address_unchecked(PhysAddr::new(SEV_SECRET_ADDR as u64)),
+            true,
+        ).unwrap().as_ptr::<u8>();
+        let dst = core::ptr::addr_of_mut!(SEV_SECRET) as *mut u8;
+        core::ptr::copy_nonoverlapping(src, dst, 128);
+    }
+    
     // SAFETY: No other thread exist at this time.
     if unsafe { SEV_STATUS } & 0x2 == 0 {
         // No SEV-ES
@@ -191,7 +206,7 @@ pub fn ghcb_handle_cpuid(regs: &mut CpuRegs, ghcb: VolatilePtr<'static, Ghcb>) {
 
     // TODO: valid bitmap, xcr0 special case
 
-    let result = ghcb_call();
+    let _result = ghcb_call();
 
     // TODO: handle result
 
@@ -222,7 +237,7 @@ pub fn ghcb_handle_msr(regs: &mut CpuRegs, ghcb: VolatilePtr<'static, Ghcb>) {
         save_area.rax().write(regs.rax as u32 as _);
     }
 
-    let result = ghcb_call();
+    let _result = ghcb_call();
 
     if save_area.sw_exit_info1().read() == 1 {
         sev_es_terminate(3);
@@ -254,7 +269,7 @@ pub fn ghcb_handle_vmmcall(regs: &mut CpuRegs, ghcb: VolatilePtr<'static, Ghcb>)
     save_area.sw_exit_info1().write(0);
     save_area.sw_exit_info2().write(0);
 
-    let result = ghcb_call();
+    let _result = ghcb_call();
 
     // TODO: handle result
 

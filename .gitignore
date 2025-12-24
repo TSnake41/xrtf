@@ -1,4 +1,5 @@
 build
+build.sh
 clear-*-kvm.img*
 fat*.img
 target
