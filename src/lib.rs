@@ -38,7 +38,7 @@ fn panic(info: &PanicInfo) -> ! {
 pub extern "C" fn rust64_start(pvh_info: &pvh::StartInfo) -> ! {
     arch::x86_64::sse::enable_sse();
     arch::x86_64::mm::setup();
-    arch::x86_64::sev::setup();
+    arch::x86_64::sev::setup(pvh_info);
     arch::x86_64::idt::setup();
     arch::x86_64::setup_cpu_vendor();
 

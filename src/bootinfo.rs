@@ -19,6 +19,7 @@ pub trait Info {
     fn cmdline(&self) -> &[u8];
     // Methods to access the Memory map
     fn num_entries(&self) -> usize;
+    fn modules(&self) -> &[crate::pvh::HVMModlistEntry];
     fn entry(&self, idx: usize) -> MemoryEntry;
     // Where to load kernel
     fn kernel_load_addr(&self) -> u64;
@@ -28,6 +29,12 @@ pub trait Info {
     fn pci_bar_memory(&self) -> Option<MemoryEntry> {
         None
     }
+}
+
+pub trait HVMModlistDescriptor {
+    fn cmdline(&self) -> &[u8];
+    fn data(&self) -> *const u8;
+    fn size(&self) -> usize;
 }
 
 #[derive(Clone, Copy)]

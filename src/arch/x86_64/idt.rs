@@ -43,7 +43,7 @@ pub fn setup() {
 
     unsafe {
         idt.vmm_communication_exception
-            .set_handler_addr(VirtAddr::new(raw_ghcb_vc_handler as u64));
+            .set_handler_addr(VirtAddr::new(raw_ghcb_vc_handler as *const () as u64));
     }
 
     idt.load();

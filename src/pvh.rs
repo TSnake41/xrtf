@@ -4,7 +4,7 @@
 use core::mem::size_of;
 
 use crate::{
-    bootinfo::{EntryType, Info, MemoryEntry},
+    bootinfo::{EntryType, Info, MemoryEntry, HVMModlistDescriptor},
     common,
     layout::MemoryDescriptor,
 };
@@ -31,6 +31,15 @@ pub struct StartInfo {
     memmap_paddr: u64,
     memmap_entries: u32,
     _pad: u32,
+}
+
+#[derive(Debug)]
+#[repr(C)]
+pub struct HVMModlistEntry {
+    paddr: u64,
+    size: u64,
+    cmdline_paddr:u64,
+    reserved:u64,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -78,6 +87,14 @@ impl Info for StartInfo {
         }
         self.memmap_entries as usize
     }
+    fn modules(&self) -> &[HVMModlistEntry] {
+        unsafe {
+            core::slice::from_raw_parts(
+                self.modlist_paddr as *const HVMModlistEntry,
+                self.nr_modules as usize,
+            )
+        }
+    }
     fn entry(&self, idx: usize) -> MemoryEntry {
         assert!(idx < self.num_entries());
         let ptr = self.memmap_paddr as *const MemMapEntry;
@@ -89,6 +106,20 @@ impl Info for StartInfo {
     }
     fn memory_layout(&self) -> &'static [MemoryDescriptor] {
         &crate::arch::x86_64::layout::MEM_LAYOUT[..]
+    }
+}
+
+impl HVMModlistDescriptor for HVMModlistEntry {
+    fn cmdline(&self) -> &[u8] {
+        unsafe { common::from_cstring(self.cmdline_paddr) }
+    }
+    
+    fn data(&self) -> *const u8 {
+        self.paddr as *const u8
+    }
+
+    fn size(&self) -> usize {
+        self.size as usize
     }
 }
 

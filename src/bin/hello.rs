@@ -35,7 +35,7 @@ fn xrtf_main(info: &dyn bootinfo::Info) {
     unsafe {
         use core::arch::x86_64::{__cpuid, __get_cpuid_max, CpuidResult};
         use x86_64::registers::model_specific::Msr;
-        use xrtf::arch::x86_64::sev::SEV_STATUS;
+        use xrtf::arch::x86_64::sev::{SEV_SECRET, SEV_SECRET_ADDR, SEV_STATUS};
 
         let raw_hypervisor_leaf = {
             let CpuidResult {
@@ -50,6 +50,12 @@ fn xrtf_main(info: &dyn bootinfo::Info) {
         let hypervisor_string = str::from_utf8(raw_hypervisor_leaf.as_flattened());
 
         println!("Hypervisor: {}", hypervisor_string.unwrap_or("(non-utf8)"));
+        
+        println!("Modules: ");
+        for e in info.modules() {
+            use xrtf::bootinfo::HVMModlistDescriptor;
+            println!("    - Name: {}, Size: {}, Addr 0x{:08x}", xrtf::common::ascii_strip(e.cmdline()), e.size(), e.data().addr())        
+        }
 
         println!("-- SME CPUID --");
         if __get_cpuid_max(0x8000_0000).0 > 0x8000_001f {
@@ -65,7 +71,14 @@ fn xrtf_main(info: &dyn bootinfo::Info) {
 
         println!("SEV_ENABLED: {}", SEV_STATUS & (1 << 0) > 0);
         println!("SEV_ES_ENABLED: {}", SEV_STATUS & (1 << 1) > 0);
-
-        println!("IA32_APIC_BASE: {:08x}", Msr::new(0x1b).read());
+        println!("SEV_SECRET_ADDR: {}", SEV_SECRET_ADDR | 0);
+        println!(
+            "SEV_SECRET: {:?}",
+            core::slice::from_raw_parts(
+                core::ptr::addr_of!(SEV_SECRET) as *const u8,
+                128
+            )
+        );
+        println!("IA32_APIC_BASE: 0x{:08x}", Msr::new(0x1b).read());
     }
 }
